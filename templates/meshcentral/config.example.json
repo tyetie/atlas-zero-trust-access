@@ -1,0 +1,56 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Ylianst/MeshCentral/master/meshcentral-config-schema.json",
+  "_opsec_notice": "Sanitized template only. Replace placeholders locally in config.json (gitignored) and never commit real hostnames, IPs, credentials, or session keys.",
+  "settings": {
+    "cert": "node.example-tailnet.ts.net",
+    "WANonly": true,
+    "sessionKey": "REPLACE_WITH_LONG_RANDOM_HEX_SESSION_KEY",
+    "port": 4430,
+    "aliasPort": 443,
+    "redirPort": 0,
+    "tlsOffload": "127.0.0.1,::1",
+    "trustedProxy": "127.0.0.1,::1",
+    "selfUpdate": false,
+    "allowFraming": false,
+    "webRTC": false,
+    "compression": true,
+    "wsCompression": true,
+    "maxInvalidLogin": {
+      "time": 10,
+      "count": 5,
+      "coolofftime": 30
+    },
+    "sessionTime": 60,
+    "sessionSameSite": "strict",
+    "_database_note": "Set mongodb URI via environment variable (MONGODB_URL) or local config.json referencing mongodb:27017 on the internal Docker network."
+  },
+  "domains": {
+    "": {
+      "title": "Zero-Trust Remote Management",
+      "title2": "Authorized Personnel Only",
+      "newAccounts": false,
+      "userNameIsEmail": false,
+      "certUrl": "https://node.example-tailnet.ts.net:443/",
+      "authLog": "auth.log",
+      "passwordRequirements": {
+        "min": 16,
+        "max": 128,
+        "upper": 1,
+        "lower": 1,
+        "numeric": 1,
+        "nonalpha": 1,
+        "reset": 0,
+        "force2factor": true,
+        "skip2factor": ""
+      },
+      "_2fa_enforcement_notes": [
+        "1. Keep newAccounts: false at all times when Tailscale Funnel is enabled.",
+        "2. Create the initial administrator account (e.g., admin_user) strictly while MeshCentral is bound to 127.0.0.1 or LAN (10.0.0.X) BEFORE enabling Funnel.",
+        "3. Immediately enroll TOTP (authenticator app) or WebAuthn/FIDO2 hardware security key for every account.",
+        "4. With force2factor: true and an empty skip2factor string, MeshCentral requires 2FA before granting remote access sessions.",
+        "5. Prefer phishing-resistant FIDO2/WebAuthn passkeys over TOTP where supported, and store recovery codes offline.",
+        "6. Periodically review auth.log and active user sessions; revoke unused accounts immediately."
+      ]
+    }
+  }
+}

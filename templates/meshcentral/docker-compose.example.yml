@@ -1,0 +1,85 @@
+# Hardened MeshCentral + MongoDB Docker Compose Template (Sanitized)
+# OPSEC: Copy to docker-compose.yml and supply secrets via a local .env file
+# (never commit .env or live credentials to Git).
+#
+# Example .env variables:
+#   MESHCENTRAL_BIND_IP=127.0.0.1      # Keep loopback (or restricted LAN 10.0.0.X)
+#   MESHCENTRAL_PORT=4430
+#   MESHCENTRAL_HOSTNAME=node.example-tailnet.ts.net
+#   MONGO_INITDB_ROOT_USERNAME=admin_user
+#   MONGO_INITDB_ROOT_PASSWORD=REPLACE_WITH_STRONG_RANDOM_SECRET
+#   MESHCENTRAL_SESSION_KEY=REPLACE_WITH_LONG_RANDOM_HEX_KEY
+
+services:
+  mongodb:
+    image: mongo:7.0.14
+    container_name: meshcentral-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: "${MONGO_INITDB_ROOT_USERNAME:?Set MONGO_INITDB_ROOT_USERNAME in .env}"
+      MONGO_INITDB_ROOT_PASSWORD: "${MONGO_INITDB_ROOT_PASSWORD:?Set MONGO_INITDB_ROOT_PASSWORD in .env}"
+      MONGO_INITDB_DATABASE: meshcentral
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - meshnet-internal
+    # Zero host ports exposed; reachable solely by MeshCentral over the internal network.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  meshcentral:
+    image: ghcr.io/ylianst/meshcentral:1.1.35
+    container_name: meshcentral
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      HOSTNAME: "${MESHCENTRAL_HOSTNAME:-node.example-tailnet.ts.net}"
+      NODE_ENV: production
+      REVERSE_PROXY: "true"
+      REVERSE_PROXY_TLS_PORT: "443"
+      ALLOW_NEW_ACCOUNTS: "false"
+      LOCAL_SESSION_RECORDING: "false"
+      SESSION_KEY: "${MESHCENTRAL_SESSION_KEY:?Set MESHCENTRAL_SESSION_KEY in .env}"
+      MONGODB_URL: "mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongodb:27017/meshcentral?authSource=admin"
+    # Strictly bind to loopback (default) or a dedicated LAN management IP (e.g., 10.0.0.X).
+    # NEVER bind to 0.0.0.0 when fronting with Tailscale Funnel.
+    ports:
+      - "${MESHCENTRAL_BIND_IP:-127.0.0.1}:${MESHCENTRAL_PORT:-4430}:4430"
+    volumes:
+      - ./meshcentral-data:/opt/meshcentral/meshcentral-data
+      - ./meshcentral-files:/opt/meshcentral/meshcentral-files
+      - ./meshcentral-backups:/opt/meshcentral/meshcentral-backups
+    networks:
+      - meshnet-internal
+      - meshnet-proxy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+
+volumes:
+  mongodb_data:
+
+networks:
+  meshnet-internal:
+    internal: true
+  meshnet-proxy:
+    driver: bridge

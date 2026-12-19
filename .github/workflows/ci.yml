@@ -1,0 +1,51 @@
+name: Security & Quality CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-lint:
+    name: Tests, Bandit, ShellCheck & Trivy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run pytest unit tests
+        run: pytest -v tests/
+
+      - name: Run Bandit security scan
+        run: bandit -r scripts/
+
+      - name: Run ShellCheck on Tailscale Funnel script
+        run: shellcheck templates/tailscale/funnel-setup.sh
+
+      - name: Run Trivy filesystem, secret, and config scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true

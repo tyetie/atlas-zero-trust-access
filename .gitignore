@@ -1,0 +1,23 @@
+# Secrets & Environment
+.env
+*.env
+!.env.example
+
+# Keys & Certificates
+*.key
+*.pem
+*.crt
+*.cer
+*.csr
+
+# Live App Configs (templates only in Git)
+config.json
+!*.example.json
+!*.template.json
+
+# Python & Local Artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.log
