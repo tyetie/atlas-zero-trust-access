@@ -115,7 +115,7 @@ def is_weak_cipher(cipher_name: str, cipher_bits: int) -> bool:
         return True
     tokens = re.split(r"[^A-Z0-9]+", upper)
     for token in WEAK_CIPHER_TOKENS:
-        if token in tokens or (token == "3DES" and "3DES" in upper):
+        if token in tokens or (token == "3DES" and "3DES" in upper): # nosec B105
             return True
     return False
 
